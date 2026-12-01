@@ -1,6 +1,6 @@
-import { useState, type FocusEvent, type KeyboardEvent } from 'react'
+import { useEffect, useState, type FocusEvent, type KeyboardEvent } from 'react'
 import { PencilIcon } from '@heroicons/react/16/solid'
-import { DEFAULT_PLAN_NAME, loadPlanName, savePlanName } from '../lib/planStorage'
+import { DEFAULT_PLAN_NAME, loadPlanName, savePlanName, subscribeToPlanSaves } from '../lib/planStorage'
 
 const MAX_LENGTH = 60
 
@@ -9,6 +9,16 @@ export default function PlanName({ planId }: { planId: string }) {
   const [name, setName] = useState(() => loadPlanName(planId))
   const [draft, setDraft] = useState(name)
   const [editing, setEditing] = useState(false)
+
+  // The name can also be set from outside the header (the interview prototype does), so pick up
+  // the saved name after every save. Renaming here saves the same name, so nothing changes then.
+  useEffect(
+    () =>
+      subscribeToPlanSaves((saved) => {
+        if (saved === planId) setName(loadPlanName(planId))
+      }),
+    [planId],
+  )
 
   const startEditing = () => {
     setDraft(name)

@@ -147,3 +147,15 @@ export function savePlanName(planId: string, name: string) {
     // Same as savePlan: a failed write isn't worth breaking the page.
   }
 }
+
+// Erases the saved plan, its name and when it was saved. Call it only while no canvas is open,
+// since the canvas saves its own copy again when it closes.
+export function clearPlan(planId: string) {
+  try {
+    localStorage.removeItem(storageKey(planId))
+    localStorage.removeItem(nameKey(planId))
+    localStorage.removeItem(savedAtKey(planId))
+  } catch {
+    // Storage can be blocked; there is nothing saved to erase then.
+  }
+}
