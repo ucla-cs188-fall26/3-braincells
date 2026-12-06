@@ -38,6 +38,7 @@ import {
   type Rule,
 } from "../lib/rules";
 import { suggestionsToElements } from "../lib/suggestions";
+import type { CanvasPrototype, PlanParts } from "../prototypes/canvas";
 import BlockNode, { type BlockNodeType } from "./BlockNode";
 import CanvasEmptyState from "./CanvasEmptyState";
 import CanvasToolbar from "./CanvasToolbar";
@@ -63,7 +64,8 @@ const defaultEdgeOptions = {
 const SAVE_DELAY_MS = 400;
 const NOTE_SECONDS = 10; // how long "AI added ..." stays after a check
 
-function Canvas({ planId }: { planId: string }) {
+// `proto` is only set while testing prototypes (see src/prototypes/); without it this is the normal canvas.
+function Canvas({ planId, proto }: { planId: string; proto?: CanvasPrototype }) {
   // Read storage once, on first render.
   const [saved] = useState(() => loadPlan(planId));
   const [nodes, setNodes, onNodesChange] = useNodesState<BlockNodeType>(
@@ -90,6 +92,8 @@ function Canvas({ planId }: { planId: string }) {
     loadPlanCheck(planId, new Set(saved?.nodes.map((node) => node.id))),
   );
   useEffect(() => savePlanCheck(planId, planCheck), [planId, planCheck]);
+  // A prototype without "Check with AI" also hides any earlier check's results and badges.
+  const shownCheck = proto?.hideCheck ? null : planCheck;
   // Whether the results panel is showing; it opens after each check and can be closed and reopened.
   const [resultsOpen, setResultsOpen] = useState(false);
   const { screenToFlowPosition, getNodes, fitView, deleteElements } =
@@ -252,6 +256,24 @@ function Canvas({ planId }: { planId: string }) {
     }
   };
 
+  // Swaps in a whole new plan (a prototype's starter boxes) and brings it into view. The fit waits
+  // until every new box has been measured, since React Flow leaves unmeasured boxes out of it.
+  const fitAfterReplace = useRef(false);
+  const replacePlan = (plan: PlanParts) => {
+    setNodes(plan.nodes);
+    setEdges(plan.edges);
+    setRules(plan.rules);
+    setRuleCard(null);
+    setContextMenu(null);
+    fitAfterReplace.current = true;
+  };
+  useEffect(() => {
+    if (!fitAfterReplace.current || !nodes.every((node) => node.measured?.width))
+      return;
+    fitAfterReplace.current = false;
+    fitView({ padding: 0.25, duration: 300, maxZoom: 1 });
+  }, [nodes, fitView]);
+
   // Clicking an issue in the results selects its box and brings it into view.
   const selectBox = (boxId: string) => {
     setNodes((current) =>
@@ -352,7 +374,7 @@ function Canvas({ planId }: { planId: string }) {
           boxes={namedBoxes}
           onPickRuleBox={openRuleCard}
           onAddBox={addNodeInView}
-          onCheck={checkWithAI}
+          onCheck={proto?.hideCheck ? undefined : checkWithAI}
           checking={checking}
           checkError={checkError}
         />
@@ -360,7 +382,7 @@ function Canvas({ planId }: { planId: string }) {
         <RulesContext.Provider value={{ rules, openRuleCard, toggleRuleCard }}>
           <IssuesContext.Provider
             value={{
-              issues: planCheck?.issues ?? [],
+              issues: shownCheck?.issues ?? [],
               openResults: () => setResultsOpen(true),
             }}
           >
@@ -398,16 +420,16 @@ function Canvas({ planId }: { planId: string }) {
           </IssuesContext.Provider>
         </RulesContext.Provider>
 
-        {planCheck && resultsOpen && (
+        {shownCheck && resultsOpen && (
           <CheckResultsPanel
-            check={planCheck}
+            check={shownCheck}
             boxNames={new Map(nodes.map((node) => [node.id, node.data.title]))}
             suggestedCount={suggestedBoxes.length}
             onSelectBox={selectBox}
             onClose={() => setResultsOpen(false)}
           />
         )}
-        {planCheck && !resultsOpen && (
+        {shownCheck && !resultsOpen && (
           <button
             type="button"
             onClick={() => setResultsOpen(true)}
@@ -477,6 +499,16 @@ function Canvas({ planId }: { planId: string }) {
             <CanvasEmptyState />
           </div>
         )}
+
+        {proto?.Panel && (
+          <proto.Panel
+            planId={planId}
+            nodes={nodes}
+            edges={edges}
+            rules={rules}
+            replacePlan={replacePlan}
+          />
+        )}
       </div>
     </div>
   );
@@ -484,12 +516,14 @@ function Canvas({ planId }: { planId: string }) {
 
 export default function BlueprintCanvas({
   planId = DEFAULT_PLAN_ID,
+  proto,
 }: {
   planId?: string;
+  proto?: CanvasPrototype;
 }) {
   return (
     <ReactFlowProvider>
-      <Canvas planId={planId} />
+      <Canvas planId={planId} proto={proto} />
     </ReactFlowProvider>
   );
 }
