@@ -12,6 +12,7 @@ import {
   type IdMap,
 } from "../generate.js";
 import { ReviewSchema, type Review } from "../plan.js";
+import { StarterSchema, type StarterDraft } from "../starter.js";
 
 const MODEL = "gpt-4o-mini";
 
@@ -103,6 +104,13 @@ async function askForJson<T extends z.ZodTypeAny>(
 // Asks the model to review a plan and returns its answer in the shape of ReviewSchema.
 export function reviewPlan(system: string, prompt: string): Promise<Review> {
   return askForJson(ReviewSchema, "plan_review", system, prompt);
+}
+
+// Asks the model to turn the interview answers into a starter plan, in the shape of StarterSchema.
+// It gets less time than a review: the student is waiting on it, and the frontend has a simple
+// fallback if it fails.
+export function draftStarter(system: string, prompt: string): Promise<StarterDraft> {
+  return askForJson(StarterSchema, "starter_plan", system, prompt, { timeoutMs: 20_000, maxTokens: 2_000 });
 }
 
 // Writes the app, then asks the model which lines belong to which box, arrow and rule. Writing

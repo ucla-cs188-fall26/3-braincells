@@ -226,7 +226,7 @@ export type Review = z.infer<typeof ReviewSchema>;
 const MAX_ISSUES = 5;
 const MAX_SUGGESTIONS = 4;
 
-const clip = (text: string, max: number) => {
+export const clip = (text: string, max: number) => {
   const trimmed = text.trim();
   return trimmed.length <= max ? trimmed : `${trimmed.slice(0, max - 1).trimEnd()}…`;
 };
@@ -234,7 +234,7 @@ const clip = (text: string, max: number) => {
 // Words too common to show that a text is about a parked box: ones the project already uses
 // (its name and the titles of boxes in the plan) and a few filler words.
 const FILLER_WORDS = "feature features page screen tool system manager view list with from into that this your user users data";
-const wordsOf = (text: string) =>
+export const wordsOf = (text: string) =>
   (text.toLowerCase().match(/[a-z]{4,}/g) ?? []).map((word) => word.replace(/s$/, ""));
 
 // Tells whether a piece of text is about a box marked for later: it names the box,

@@ -2,7 +2,7 @@ import express from "express";
 import type { ErrorRequestHandler, Response } from "express";
 import cors from "cors";
 import "dotenv/config";
-import { AIError, generateCode, reviewPlan } from "./service/ai.service.js";
+import { AIError, draftStarter, generateCode, reviewPlan } from "./service/ai.service.js";
 import { GenerateRequestSchema, prepareGenerate } from "./generate.js";
 import {
   PlanRequestSchema,
@@ -13,6 +13,7 @@ import {
   sanitizeReview,
   type Plan,
 } from "./plan.js";
+import { STARTER_SYSTEM_PROMPT, StarterRequestSchema, buildStarterPrompt, sanitizeStarter } from "./starter.js";
 
 const app = express();
 
@@ -62,6 +63,20 @@ app.post("/api/check", async (req, res) => {
 
   const review = await reviewPlan(REVIEW_SYSTEM_PROMPT, buildReviewPrompt(plan));
   res.json(sanitizeReview(review, plan));
+});
+
+// "Interview first": the AI turns the student's four answers into a starter plan
+app.post("/api/starter", async (req, res) => {
+  const parsed = StarterRequestSchema.safeParse(req.body ?? {});
+  if (!parsed.success) {
+    res.status(400).json({ error: describeRequestError(parsed.error) });
+    return;
+  }
+  const draft = await draftStarter(STARTER_SYSTEM_PROMPT, buildStarterPrompt(parsed.data));
+  const { plan, repairs } = sanitizeStarter(draft, parsed.data);
+  // Only what was fixed, never the answers themselves.
+  if (repairs.length > 0) console.log(`Starter plan: ${repairs.length} repair(s) needed`);
+  res.json(plan);
 });
 
 // turns errors into readable { error } responses (express 5 passes async errors here too)
