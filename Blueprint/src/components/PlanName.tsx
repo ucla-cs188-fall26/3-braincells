@@ -10,7 +10,7 @@ export default function PlanName({ planId }: { planId: string }) {
   const [draft, setDraft] = useState(name)
   const [editing, setEditing] = useState(false)
 
-  // The name can also be set from outside the header (the interview prototype does), so pick up
+  // The name can also be set from outside the header (the interview at the start of a new plan does), so pick up
   // the saved name after every save. Renaming here saves the same name, so nothing changes then.
   useEffect(
     () =>

@@ -14,7 +14,7 @@ type Side = 'top' | 'right' | 'bottom' | 'left'
 const intoNew = (direction: LinkDirection) => direction === 'arrow_into_new_box'
 
 // Which sides of two boxes an arrow between them should leave from and arrive at.
-function sidesBetween(from: XYPosition, to: XYPosition): [Side, Side] {
+export function sidesBetween(from: XYPosition, to: XYPosition): [Side, Side] {
   const dx = to.x - from.x
   const dy = to.y - from.y
   if (Math.abs(dx) >= Math.abs(dy)) return dx >= 0 ? ['right', 'left'] : ['left', 'right']

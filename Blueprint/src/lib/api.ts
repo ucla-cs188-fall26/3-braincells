@@ -1,5 +1,6 @@
 import { isRecord, parseReview, type PlanReview } from './planCheck'
 import { DEFAULT_PLAN_ID, loadPlan, loadPlanName } from './planStorage'
+import { parseStarter, starterRequest, type Answers, type StarterDraft } from './starterPlan'
 
 export const UNEXPECTED_ANSWER = 'The AI sent back something unexpected. Try again.'
 const NO_SERVER = "Couldn't reach the server. Is the backend running?"
@@ -48,4 +49,9 @@ export async function postJson(path: string, body: unknown, signal?: AbortSignal
 // Sends the autosaved plan to the backend, which asks the AI model to review it.
 export async function checkPlan(planId: string = DEFAULT_PLAN_ID): Promise<PlanReview> {
   return parseReview(await postJson('/api/check', planRequestBody(planId)))
+}
+
+// Sends the interview answers to the backend, which asks the AI model to draft a starter plan.
+export async function draftStarter(answers: Answers, signal?: AbortSignal): Promise<StarterDraft> {
+  return parseStarter(await postJson('/api/starter', starterRequest(answers), signal))
 }
