@@ -20,7 +20,7 @@ export default function HomePage() {
           <br />
           you prompt it.
         </h1>
-        <ButtonLink to={ROUTES.newPlan}>Start a blank plan</ButtonLink>
+        <ButtonLink to={ROUTES.newPlan}>Start a new plan</ButtonLink>
       </div>
     </main>
   )

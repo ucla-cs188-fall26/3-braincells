@@ -5,7 +5,7 @@ type CanvasToolbarProps = {
   boxes: { id: string; name: string }[]; // the named boxes a rule can be added to
   onAddBox: () => void;
   onPickRuleBox: (boxId: string) => void;
-  onCheck?: () => void; // without it there is no "Check with AI" button (some prototypes hide it)
+  onCheck: () => void;
   checking: boolean;
   checkError: string | null;
 };
@@ -88,16 +88,14 @@ export default function CanvasToolbar({
           )}
         </div>
 
-        {onCheck && (
-          <button
-            type="button"
-            onClick={onCheck}
-            disabled={checking}
-            className={`${PLAIN_BUTTON_STYLE} disabled:cursor-wait disabled:opacity-60`}
-          >
-            {checking ? "Sending…" : "Check with AI"}
-          </button>
-        )}
+        <button
+          type="button"
+          onClick={onCheck}
+          disabled={checking}
+          className={`${PLAIN_BUTTON_STYLE} disabled:cursor-wait disabled:opacity-60`}
+        >
+          {checking ? "Sending…" : "Check with AI"}
+        </button>
       </div>
 
       {checkError && (

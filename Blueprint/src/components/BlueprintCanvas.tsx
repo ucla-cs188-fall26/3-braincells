@@ -38,16 +38,18 @@ import {
   type Rule,
 } from "../lib/rules";
 import { suggestionsToElements } from "../lib/suggestions";
-import type { CanvasPrototype, PlanParts } from "../prototypes/canvas";
+import type { PlanParts } from "../lib/starterPlan";
 import BlockNode, { type BlockNodeType } from "./BlockNode";
 import CanvasEmptyState from "./CanvasEmptyState";
 import CanvasToolbar from "./CanvasToolbar";
 import CheckResultsPanel from "./CheckResultsPanel";
+import InterviewPanel, { type StarterResult } from "./InterviewPanel";
 import { IssuesContext } from "./IssuesContext";
 import LabeledEdge, { type LabeledEdgeType } from "./LabeledEdge";
 import RuleContextMenu from "./RuleContextMenu";
 import RulesCard from "./RulesCard";
 import { RulesContext } from "./RulesContext";
+import StarterGapsCard from "./StarterGapsCard";
 
 const nodeTypes = { block: BlockNode };
 const edgeTypes = { labeled: LabeledEdge };
@@ -64,8 +66,7 @@ const defaultEdgeOptions = {
 const SAVE_DELAY_MS = 400;
 const NOTE_SECONDS = 10; // how long "AI added ..." stays after a check
 
-// `proto` is only set while testing prototypes (see src/prototypes/); without it this is the normal canvas.
-function Canvas({ planId, proto }: { planId: string; proto?: CanvasPrototype }) {
+function Canvas({ planId }: { planId: string }) {
   // Read storage once, on first render.
   const [saved] = useState(() => loadPlan(planId));
   const [nodes, setNodes, onNodesChange] = useNodesState<BlockNodeType>(
@@ -92,8 +93,6 @@ function Canvas({ planId, proto }: { planId: string; proto?: CanvasPrototype }) 
     loadPlanCheck(planId, new Set(saved?.nodes.map((node) => node.id))),
   );
   useEffect(() => savePlanCheck(planId, planCheck), [planId, planCheck]);
-  // A prototype without "Check with AI" also hides any earlier check's results and badges.
-  const shownCheck = proto?.hideCheck ? null : planCheck;
   // Whether the results panel is showing; it opens after each check and can be closed and reopened.
   const [resultsOpen, setResultsOpen] = useState(false);
   const { screenToFlowPosition, getNodes, fitView, deleteElements } =
@@ -211,6 +210,20 @@ function Canvas({ planId, proto }: { planId: string; proto?: CanvasPrototype }) 
     addNodeAt({ x: center.x, y });
   };
 
+  // A plan that is empty when the canvas opens starts with the interview. Skipping or finishing it
+  // closes it for this visit, so deleting every box later doesn't bring it back.
+  const [interviewOpen, setInterviewOpen] = useState(
+    () => (saved?.nodes.length ?? 0) === 0,
+  );
+  // After the starter plan appears: a note saying it is a first draft, and the AI's open questions.
+  const [starterNote, setStarterNote] = useState<string | null>(null);
+  const [gaps, setGaps] = useState<string[]>([]);
+  useEffect(() => {
+    if (!starterNote) return;
+    const timer = setTimeout(() => setStarterNote(null), NOTE_SECONDS * 1000);
+    return () => clearTimeout(timer);
+  }, [starterNote]);
+
   const [checking, setChecking] = useState(false);
   const [checkError, setCheckError] = useState<string | null>(null);
 
@@ -221,6 +234,7 @@ function Canvas({ planId, proto }: { planId: string; proto?: CanvasPrototype }) 
     save();
     setChecking(true);
     setCheckError(null);
+    setStarterNote(null); // the check's own note takes its place
     try {
       const review = await checkPlan(planId);
       // Read the boxes now, not from before the request: the user may have edited while waiting.
@@ -256,7 +270,7 @@ function Canvas({ planId, proto }: { planId: string; proto?: CanvasPrototype }) 
     }
   };
 
-  // Swaps in a whole new plan (a prototype's starter boxes) and brings it into view. The fit waits
+  // Swaps in a whole new plan (the interview's starter boxes) and brings it into view. The fit waits
   // until every new box has been measured, since React Flow leaves unmeasured boxes out of it.
   const fitAfterReplace = useRef(false);
   const replacePlan = (plan: PlanParts) => {
@@ -266,6 +280,17 @@ function Canvas({ planId, proto }: { planId: string; proto?: CanvasPrototype }) 
     setRuleCard(null);
     setContextMenu(null);
     fitAfterReplace.current = true;
+  };
+
+  // The interview is done: the starter plan replaces the empty canvas. An earlier AI check was about
+  // a different plan, so it goes.
+  const startFromInterview = ({ plan, gaps, note }: StarterResult) => {
+    replacePlan(plan);
+    setPlanCheck(null);
+    setResultsOpen(false);
+    setGaps(gaps);
+    setStarterNote(note);
+    setInterviewOpen(false);
   };
   useEffect(() => {
     if (!fitAfterReplace.current || !nodes.every((node) => node.measured?.width))
@@ -374,7 +399,7 @@ function Canvas({ planId, proto }: { planId: string; proto?: CanvasPrototype }) 
           boxes={namedBoxes}
           onPickRuleBox={openRuleCard}
           onAddBox={addNodeInView}
-          onCheck={proto?.hideCheck ? undefined : checkWithAI}
+          onCheck={checkWithAI}
           checking={checking}
           checkError={checkError}
         />
@@ -382,7 +407,7 @@ function Canvas({ planId, proto }: { planId: string; proto?: CanvasPrototype }) 
         <RulesContext.Provider value={{ rules, openRuleCard, toggleRuleCard }}>
           <IssuesContext.Provider
             value={{
-              issues: shownCheck?.issues ?? [],
+              issues: planCheck?.issues ?? [],
               openResults: () => setResultsOpen(true),
             }}
           >
@@ -420,16 +445,16 @@ function Canvas({ planId, proto }: { planId: string; proto?: CanvasPrototype }) 
           </IssuesContext.Provider>
         </RulesContext.Provider>
 
-        {shownCheck && resultsOpen && (
+        {planCheck && resultsOpen && (
           <CheckResultsPanel
-            check={shownCheck}
+            check={planCheck}
             boxNames={new Map(nodes.map((node) => [node.id, node.data.title]))}
             suggestedCount={suggestedBoxes.length}
             onSelectBox={selectBox}
             onClose={() => setResultsOpen(false)}
           />
         )}
-        {shownCheck && !resultsOpen && (
+        {planCheck && !resultsOpen && (
           <button
             type="button"
             onClick={() => setResultsOpen(true)}
@@ -494,19 +519,30 @@ function Canvas({ planId, proto }: { planId: string; proto?: CanvasPrototype }) 
           </div>
         )}
 
-        {nodes.length === 0 && (
+        {starterNote && (
+          <div
+            role="status"
+            className="absolute bottom-4 left-1/2 z-10 max-w-[calc(100%-2rem)] -translate-x-1/2 rounded-xl bg-ink px-4 py-3 text-sm text-white shadow-lg"
+          >
+            {starterNote}
+          </div>
+        )}
+
+        {gaps.length > 0 && (
+          <StarterGapsCard gaps={gaps} onClose={() => setGaps([])} />
+        )}
+
+        {nodes.length === 0 && !interviewOpen && (
           <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
             <CanvasEmptyState />
           </div>
         )}
 
-        {proto?.Panel && (
-          <proto.Panel
+        {interviewOpen && (
+          <InterviewPanel
             planId={planId}
-            nodes={nodes}
-            edges={edges}
-            rules={rules}
-            replacePlan={replacePlan}
+            onDone={startFromInterview}
+            onSkip={() => setInterviewOpen(false)}
           />
         )}
       </div>
@@ -516,14 +552,12 @@ function Canvas({ planId, proto }: { planId: string; proto?: CanvasPrototype }) 
 
 export default function BlueprintCanvas({
   planId = DEFAULT_PLAN_ID,
-  proto,
 }: {
   planId?: string;
-  proto?: CanvasPrototype;
 }) {
   return (
     <ReactFlowProvider>
-      <Canvas planId={planId} proto={proto} />
+      <Canvas planId={planId} />
     </ReactFlowProvider>
   );
 }
