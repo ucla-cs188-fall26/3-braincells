@@ -2,6 +2,10 @@
 
 # Blueprint
 
+<p align="center">
+  <img src="Blueprint/public/logo.png" alt="Blueprint logo" width="128">
+</p>
+
 **Draw it before you prompt it.**
 
 Blueprint is a visual planning tool for students who build apps with AI. Instead of describing an app in a long chat message, you draw it as boxes and arrows, add a short description and rules to each box, and send that plan to an AI model. When the code comes back, you click any box to see exactly which lines of code belong to it.
