@@ -64,12 +64,22 @@ Everything is saved in your browser's localStorage, not on the server: the plan,
 
 The frontend lives in the [`Blueprint/`](./Blueprint) folder and the backend in [`Blueprint/backend/`](./Blueprint/backend).
 
+### Get the code
+
+```bash
+git clone https://github.com/ucla-cs188-fall26/3-braincells.git
+cd 3-braincells
+git checkout main
+```
+
 ### Prerequisites
 
 - [Node.js](https://nodejs.org) (v20.19+ recommended) and npm
 
-- An [OpenAI API key](https://platform.openai.com/api-keys) (for the backend). Both **Check with AI** and **Send plan to AI** use it, so the backend must be running for them to work. Each build makes two requests on the key.
+- **An OpenAI API key (required).** You need your own key from https://platform.openai.com/api-keys, with billing set up on that account. Without it the app still opens, but **Check with AI** and **Send plan to AI** show *"The AI isn't set up yet: OPENAI_API_KEY is missing on the server,"* and neither core scenario can be finished. The app uses `gpt-4o-mini`, so one full run of both scenarios costs a few cents.
 
+﻿﻿- No key? Contact any team member on Slack and we'll send one for grading.
+  
 ### Run the frontend
 
 ```bash
